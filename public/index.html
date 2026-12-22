@@ -1,0 +1,110 @@
+<!DOCTYPE html>
+<html lang="he" dir="rtl">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#faf8ef">
+  <title>2048</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <main class="app">
+
+    <!-- מסך פתיחה -->
+    <section id="screen-welcome" class="screen" aria-labelledby="welcome-title">
+      <h1 id="welcome-title" class="logo">2048</h1>
+      <p class="lead">מחליקים את האריחים, ממזגים מספרים זהים ומנסים להגיע לאריח 2048.</p>
+      <ul class="howto">
+        <li><strong>במחשב:</strong> מקשי החצים.</li>
+        <li><strong>בטלפון:</strong> החלקת אצבע על הלוח.</li>
+        <li>שני אריחים זהים שנפגשים מתמזגים, והערך החדש נוסף לניקוד.</li>
+      </ul>
+      <form id="welcome-form" class="welcome-form" novalidate>
+        <label for="nickname">כינוי</label>
+        <input id="nickname" name="nickname" type="text" autocomplete="nickname"
+               minlength="2" maxlength="12" required spellcheck="false"
+               aria-describedby="nickname-hint nickname-error">
+        <p id="nickname-hint" class="hint">הכינוי מוצג לכולם. לא כדאי להשתמש בשם מלא.</p>
+        <p id="nickname-error" class="error" role="alert" hidden></p>
+        <button type="submit" class="btn btn-primary">התחל</button>
+      </form>
+      <button type="button" class="btn btn-link" data-action="leaderboard">לוח המובילים</button>
+    </section>
+
+    <!-- מסך משחק -->
+    <section id="screen-game" class="screen" aria-label="משחק" hidden>
+      <header class="game-header">
+        <h1 class="logo logo-small">2048</h1>
+        <div class="scores">
+          <div class="score-box">
+            <span class="score-label">ניקוד</span>
+            <span id="score" class="score-value">0</span>
+          </div>
+          <div class="score-box">
+            <span class="score-label">שיא אישי</span>
+            <span id="best" class="score-value">0</span>
+          </div>
+        </div>
+      </header>
+      <div class="game-actions">
+        <span class="player">שחקן: <bdi id="player-name"></bdi>
+          <button type="button" class="btn-inline" data-action="change-nickname">החלף כינוי</button></span>
+        <div class="game-actions-buttons">
+          <button type="button" class="btn btn-small" data-action="leaderboard">לוח מובילים</button>
+          <button type="button" class="btn btn-small btn-primary" data-action="new-game">משחק חדש</button>
+        </div>
+      </div>
+
+      <div class="board-wrap">
+        <div id="board" class="board" role="grid" aria-label="לוח המשחק" aria-describedby="board-help"></div>
+        <p id="board-help" class="visually-hidden">השתמשו במקשי החצים או החליקו על הלוח.</p>
+        <p id="live" class="visually-hidden" aria-live="polite"></p>
+
+        <!-- חלון ניצחון -->
+        <div id="overlay-win" class="overlay" role="dialog" aria-modal="true" aria-labelledby="win-title" hidden>
+          <div class="overlay-card">
+            <h2 id="win-title">הגעתם ל-2048! 🎉</h2>
+            <p>אפשר להמשיך לשחק ולצבור עוד נקודות.</p>
+            <div class="overlay-buttons">
+              <button type="button" class="btn btn-primary" data-action="continue">להמשיך</button>
+              <button type="button" class="btn" data-action="new-game">משחק חדש</button>
+            </div>
+          </div>
+        </div>
+
+        <!-- חלון סיום -->
+        <div id="overlay-over" class="overlay" role="dialog" aria-modal="true" aria-labelledby="over-title" hidden>
+          <div class="overlay-card">
+            <h2 id="over-title">המשחק נגמר</h2>
+            <dl class="summary">
+              <div><dt>ניקוד סופי</dt><dd id="final-score">0</dd></div>
+              <div><dt>האריח הגבוה</dt><dd id="final-tile">0</dd></div>
+            </dl>
+            <p id="final-record" class="record"></p>
+            <p id="save-status" class="save-status" role="status"></p>
+            <div class="overlay-buttons">
+              <button type="button" class="btn btn-primary" data-action="new-game">משחק חדש</button>
+              <button type="button" class="btn" data-action="leaderboard">לוח מובילים</button>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- לוח מובילים -->
+    <section id="screen-leaderboard" class="screen" aria-labelledby="lb-title" hidden>
+      <h1 id="lb-title">לוח המובילים</h1>
+      <p id="lb-message" class="lb-message" role="status"></p>
+      <table id="lb-table" class="lb-table" hidden>
+        <thead>
+          <tr><th scope="col">מקום</th><th scope="col">כינוי</th><th scope="col">ניקוד</th><th scope="col">אריח גבוה</th></tr>
+        </thead>
+        <tbody id="lb-body"></tbody>
+      </table>
+      <button type="button" class="btn btn-primary" data-action="back">חזרה</button>
+    </section>
+
+  </main>
+  <script type="module" src="js/ui.js"></script>
+</body>
+</html>
