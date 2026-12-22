@@ -44,4 +44,4 @@ npx firebase emulators:start --only auth,firestore --project demo-2048
 
 ## Git
 - commit אחד לפחות לכל שלב מסעיף 10 ב-PRD.
-- הפרסום ל-Hosting ולכללי Firestore אוטומטי ב-push ל-`main` (`.github/workflows/deploy.yml`), אחרי ש-`npm test` עובר. פרויקט: `game-2048-1fe25`.
+- הפרסום ל-Hosting ולכללי Firestore אוטומטי ב-push ל-`main` (`.github/workflows/deploy.yml`), אחרי ש-`npm test` ו-`npm run test:rules` עוברים. פרויקט: `game-2048-1fe25`.

@@ -185,6 +185,33 @@ h1, h2 { margin: 0 0 .5em; }
 .cell[data-value="2048"] { background: #edc22e; color: #fff; }
 .cell.big                { background: #3c3a32; color: #fff; }
 
+/* אנימציות קצרות: אריח חדש מופיע, אריח ממוזג "קופץ" */
+@keyframes appear {
+  from { transform: scale(0); opacity: 0; }
+  to   { transform: scale(1); opacity: 1; }
+}
+@keyframes pop {
+  0%   { transform: scale(1); }
+  50%  { transform: scale(1.12); }
+  100% { transform: scale(1); }
+}
+.cell.appear { animation: appear 120ms ease-out; }
+.cell.pop    { animation: pop 120ms ease-in-out; }
+@media (prefers-reduced-motion: reduce) {
+  .cell.appear, .cell.pop { animation: none; }
+}
+
+/* ---------- באנר חיבור ---------- */
+.cloud-banner {
+  margin: 0 0 10px;
+  padding: 8px 12px;
+  border-radius: var(--radius);
+  background: #fff3c4;
+  color: #5c4a00;
+  font-size: .92rem;
+  line-height: 1.4;
+}
+
 /* ---------- חלונות מעל הלוח ---------- */
 .overlay {
   position: absolute;
