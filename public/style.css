@@ -119,6 +119,16 @@ h1, h2 { margin: 0 0 .5em; }
 }
 .game-actions-buttons { display: flex; gap: 6px; }
 .player { color: var(--muted); overflow-wrap: anywhere; }
+.btn-inline {
+  font: inherit;
+  font-size: .9rem;
+  background: none;
+  border: 0;
+  padding: 10px 4px;
+  color: var(--accent);
+  text-decoration: underline;
+  cursor: pointer;
+}
 
 /* ---------- הלוח: תמיד משמאל לימין ---------- */
 .board-wrap {

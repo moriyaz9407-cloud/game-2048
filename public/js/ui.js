@@ -1,5 +1,6 @@
 // מסכים, ציור הלוח, מקלדת ומגע.
 import { Game, SIZE } from './game.js';
+import { validateNickname } from './nickname.js';
 
 // ---------- אחסון מקומי (עמיד לדפדפנים שחוסמים localStorage) ----------
 const KEYS = { nickname: '2048.nickname', best: '2048.best', game: '2048.game' };
@@ -15,20 +16,6 @@ const store = {
     try { localStorage.removeItem(key); } catch { /* ignore */ }
   },
 };
-
-// ---------- כינוי ----------
-export const NICK_MIN = 2;
-export const NICK_MAX = 12;
-
-/** מנקה רווחים ומחזיר את הכינוי, או הודעת שגיאה. */
-export function validateNickname(raw) {
-  const nick = String(raw ?? '').trim().replace(/\s+/g, ' ');
-  const len = [...nick].length; // ספירת תווים אמיתיים, לא יחידות UTF-16
-  if (len < NICK_MIN || len > NICK_MAX) {
-    return { ok: false, error: `הכינוי צריך להיות באורך ${NICK_MIN}–${NICK_MAX} תווים.` };
-  }
-  return { ok: true, nickname: nick };
-}
 
 // ---------- מצב ----------
 const $ = (sel) => document.querySelector(sel);
@@ -59,7 +46,8 @@ const els = {
 };
 
 const state = {
-  nickname: store.get(KEYS.nickname) || '',
+  // כינוי שמור שלא עומד בכללים הנוכחיים (למשל מגרסה קודמת) נדחה, ונבקש חדש.
+  nickname: (() => { const r = validateNickname(store.get(KEYS.nickname)); return r.ok ? r.nickname : ''; })(),
   best: Number.parseInt(store.get(KEYS.best), 10) || 0,
   game: null,
   recorded: false,      // האם התוצאה של המשחק הנוכחי כבר נרשמה
@@ -276,6 +264,13 @@ document.addEventListener('click', (e) => {
       break;
     case 'leaderboard':
       openLeaderboard();
+      break;
+    case 'change-nickname':
+      els.nickInput.value = state.nickname;
+      els.nickError.hidden = true;
+      show('welcome');
+      els.nickInput.focus();
+      els.nickInput.select();
       break;
     case 'back':
       if (state.returnTo === 'game' && state.nickname) enterGame();

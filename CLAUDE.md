@@ -15,6 +15,8 @@
 - ההחלקה על הלוח לא גוללת את הדף (`touch-action: none` + `preventDefault`).
 - הגדרות ה-Web App של Firebase אינן סוד. **מפתח Service Account סודי**: רק ב-GitHub Secrets, לא במאגר ולא בצ'אט.
 - כל שינוי בכללי השמירה חייב להתאים ל-`firestore.rules` (סעיף 7 ב-PRD).
+- כלל הכינוי (`public/js/nickname.js`) וה-`matches` ב-`firestore.rules` חייבים להישאר זהים.
+- בסוף כל שלב שצריך פרסום: PR ל-`main`. המשתמש ממזג ב-GitHub.
 
 ## בדיקות
 ```bash
