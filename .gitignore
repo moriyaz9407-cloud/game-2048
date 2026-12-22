@@ -1,0 +1,8 @@
+node_modules/
+.firebase/
+*.log
+.DS_Store
+# מפתחות Service Account – לעולם לא במאגר
+*service-account*.json
+*serviceAccount*.json
+.env
