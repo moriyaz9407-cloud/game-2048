@@ -99,10 +99,13 @@ CLAUDE.md
 firebase.json
 .firebaserc               מזהה הפרויקט: game-2048-1fe25
 firestore.rules
-package.json              הרצת הבדיקות בלבד
+package.json              הרצת הבדיקות בלבד (devDependencies נעולות לבדיקות הכללים ולפרסום)
+package-lock.json
 .github/workflows/deploy.yml  פרסום אוטומטי ל-Hosting ולכללי Firestore
 tests/game.test.js        בדיקות לוגיקה
 tests/nickname.test.js    בדיקות אימות הכינוי
+tests/rules.test.js       בדיקות firestore.rules מול האמולטור (npm run test:rules)
+tests/fixtures/           דוגמאות כינוי משותפות לבדיקות ה-JS והכללים
 public/
   index.html
   style.css
@@ -113,7 +116,7 @@ public/
   js/firebase-config.js   הגדרות ה-Web App
 ```
 
-- הבדיקות רצות עם `node --test` המובנה, ללא תלויות.
+- בדיקות הלוגיקה והכינוי רצות עם `node --test` המובנה, ללא תלויות (`npm test`). בדיקות הכללים (`npm run test:rules`) רצות מול אמולטור Firestore, ודורשות `npm ci` ו-Java 25. ה-workflow מריץ את שתיהן לפני כל פרסום.
 - Firebase JS SDK נטען מה-CDN של gstatic, בגרסה נעולה.
 - הגדרות ה-Web App של Firebase אינן סוד ומופיעות בקוד. ההגנה על הנתונים היא כללי האבטחה.
 - מפתח Service Account **כן** סודי: הוא נשמר רק ב-GitHub Secrets, לעולם לא במאגר או בצ'אט.

@@ -1,8 +1,50 @@
 rules_version = '2';
 
-// שלד: הכול חסום עד שלב 5 (Firebase).
+// כללי אבטחה – PRD סעיף 7. נבדקים ב-tests/rules.test.js (npm run test:rules).
 service cloud.firestore {
   match /databases/{database}/documents {
+
+    function signedIn() {
+      return request.auth != null;
+    }
+
+    function isOwner(uid) {
+      return signedIn() && request.auth.uid == uid;
+    }
+
+    // חייב להתאים ל-public/js/nickname.js:
+    // 2–12 תווים מתוך א–ת, A–Z, a–z, 0–9, רווח, מקף וקו תחתון; בלי רווח בקצוות.
+    // האורך נאכף בתוך ה-regex (RE2 סופר תווים, לא בתים).
+    function validNickname(n) {
+      return n is string
+        && n.matches('^[A-Za-z0-9\\x{05D0}-\\x{05EA}_-][A-Za-z0-9\\x{05D0}-\\x{05EA} _-]{0,10}[A-Za-z0-9\\x{05D0}-\\x{05EA}_-]$');
+    }
+
+    function validScore(d) {
+      return d.keys().hasOnly(['nickname', 'score', 'maxTile', 'updatedAt'])
+        && d.keys().hasAll(['nickname', 'score', 'maxTile', 'updatedAt'])
+        && validNickname(d.nickname)
+        && d.score is int
+        && d.score > 0
+        && d.score % 4 == 0
+        && d.score <= 4000000
+        && d.maxTile is int
+        && d.maxTile in [4, 8, 16, 32, 64, 128, 256, 512, 1024, 2048,
+                         4096, 8192, 16384, 32768, 65536, 131072]
+        && d.updatedAt is timestamp
+        && d.updatedAt == request.time;
+    }
+
+    match /scores/{uid} {
+      allow read: if signedIn();
+      allow create: if isOwner(uid) && validScore(request.resource.data);
+      allow update: if isOwner(uid)
+        && validScore(request.resource.data)
+        && request.resource.data.score > resource.data.score;
+      allow delete: if false;
+    }
+
+    // כל נתיב אחר חסום.
     match /{document=**} {
       allow read, write: if false;
     }

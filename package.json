@@ -2,11 +2,17 @@
   "name": "game-2048",
   "private": true,
   "type": "module",
-  "description": "משחק 2048 עם לוח מובילים משותף. הקובץ משמש להרצת הבדיקות בלבד.",
+  "description": "משחק 2048 עם לוח מובילים משותף. הקובץ משמש להרצת הבדיקות בלבד: npm test בלי תלויות, ו-npm run test:rules (כללי Firestore מול האמולטור) עם devDependencies.",
   "scripts": {
-    "test": "node --test tests/*.test.js"
+    "test": "node --test tests/game.test.js tests/nickname.test.js",
+    "test:rules": "firebase emulators:exec --only firestore --project demo-2048 \"node --test tests/rules.test.js\""
   },
   "engines": {
     "node": ">=20"
+  },
+  "devDependencies": {
+    "@firebase/rules-unit-testing": "6.0.0",
+    "firebase": "13.4.0",
+    "firebase-tools": "16.0.1"
   }
 }

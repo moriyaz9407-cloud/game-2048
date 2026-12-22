@@ -3,7 +3,7 @@ import { Game, SIZE } from './game.js';
 import { validateNickname } from './nickname.js';
 
 // ---------- אחסון מקומי (עמיד לדפדפנים שחוסמים localStorage) ----------
-const KEYS = { nickname: '2048.nickname', best: '2048.best', game: '2048.game' };
+const KEYS = { nickname: '2048.nickname', best: '2048.best', game: '2048.game', pending: '2048.pendingSave' };
 
 const store = {
   get(key) {
@@ -40,6 +40,7 @@ const els = {
   finalTile: $('#final-tile'),
   finalRecord: $('#final-record'),
   saveStatus: $('#save-status'),
+  retrySave: $('#retry-save'),
   lbMessage: $('#lb-message'),
   lbTable: $('#lb-table'),
   lbBody: $('#lb-body'),
@@ -117,36 +118,128 @@ function loadSavedGame() {
   }
 }
 
+// ---------- לוח מובילים משותף (Firebase) ----------
+// firebase.js נטען דינמית: אם ה-SDK לא נטען או שאין חיבור, המשחק ממשיך לעבוד בלעדיו.
+const cloud = { api: null, ready: null };
+
+/** מתחבר ל-Firebase פעם אחת (ומנסה שוב אם נכשל). Firestore הוא מקור האמת לשיא. */
+function initCloud() {
+  if (!cloud.ready) {
+    cloud.ready = (async () => {
+      cloud.api ??= await import('./firebase.js');
+      const mine = await cloud.api.getMyScore();
+      const pending = readPending();
+      setBest(Math.max(mine?.score ?? 0, pending?.score ?? 0));
+      // שמירה שנכשלה לא הופכת את החיבור ל"לא זמין": הממתין נשאר וננסה שוב בהמשך.
+      if (pending) await flushPending().catch(() => {});
+    })().catch((err) => {
+      cloud.ready = null; // ננסה שוב בפעם הבאה
+      console.warn('Firebase לא זמין:', err);
+      throw err;
+    });
+  }
+  return cloud.ready;
+}
+
+function setBest(value) {
+  state.best = value;
+  store.set(KEYS.best, String(value));
+  if (state.game) render();
+}
+
+function readPending() {
+  try {
+    const p = JSON.parse(store.get(KEYS.pending));
+    return p && Number.isInteger(p.score) && p.score > 0 ? p : null;
+  } catch {
+    return null;
+  }
+}
+
+class SaveRejected extends Error {}
+
+/**
+ * שולח את השיא שממתין לשמירה (אם יש).
+ * לפני כן קורא את המסמך: אם בשרת כבר יש ניקוד שווה או גבוה (כתיבה קודמת שהגיעה באיחור),
+ * אין מה לשלוח – והכללים ממילא היו דוחים ניקוד שאינו גבוה מהקודם.
+ * @returns {Promise<'none'|'saved'>} זורק שגיאה אם השמירה נכשלה,
+ *   ו-SaveRejected אם השרת דחה אותה (אין טעם לנסות שוב).
+ */
+async function flushPending() {
+  const pending = readPending();
+  if (!pending) return 'none';
+  if (!cloud.api) throw new Error('Firebase לא נטען');
+  const mine = await cloud.api.getMyScore();
+  try {
+    if (!mine || mine.score < pending.score) await cloud.api.saveScore(pending);
+  } catch (err) {
+    if (err?.code !== 'permission-denied') throw err;
+    // הכללים דחו את התוצאה – היא לא תתקבל גם בניסיון חוזר, ולכן לא נשאיר אותה ממתינה.
+    if (readPending()?.score === pending.score) store.remove(KEYS.pending);
+    setBest(mine?.score ?? 0);
+    throw new SaveRejected('rejected');
+  }
+  if (readPending()?.score === pending.score) store.remove(KEYS.pending);
+  return 'saved';
+}
+
+const SAVE_TEXT = {
+  saving: 'שומר בלוח המובילים…',
+  saved: 'נשמר בלוח המובילים.',
+  notRecord: 'לא נשבר השיא, ולכן התוצאה לא נשמרה.',
+  failed: 'השמירה נכשלה. התוצאה שמורה במכשיר וננסה שוב.',
+  rejected: 'השרת דחה את התוצאה, ולכן היא לא נשמרה.',
+};
+
+function setSaveStatus(kind) {
+  els.saveStatus.textContent = kind ? SAVE_TEXT[kind] : '';
+  els.saveStatus.classList.toggle('error', kind === 'failed' || kind === 'rejected');
+  els.retrySave.hidden = kind !== 'failed';
+}
+
+/** שומר את השיא הממתין ומעדכן את חלון הסיום. */
+async function saveNow() {
+  setSaveStatus('saving');
+  try {
+    await initCloud();      // אם כבר מחובר – מיידי
+    await flushPending();   // אם initCloud כבר שמר – לא שולח שוב
+    setSaveStatus('saved');
+  } catch (err) {
+    setSaveStatus(err instanceof SaveRejected ? 'rejected' : 'failed');
+  }
+}
+
 // ---------- תוצאות ----------
 /**
- * רושם את תוצאת המשחק הנוכחי (פעם אחת בלבד), ומחזיר אם נשבר השיא.
- * בשלב 5 תתווסף כאן שמירה ל-Firestore.
+ * רושם את תוצאת המשחק הנוכחי (פעם אחת בלבד).
+ * שיא חדש נשמר קודם ב-localStorage (pendingSave), ואז נשלח ל-Firestore.
+ * @returns {{newRecord: boolean, already: boolean}}
  */
 function recordResult() {
   const { game } = state;
-  if (state.recorded || !game.started || game.score <= 0) {
-    state.recorded = true;
-    return { newRecord: false };
-  }
+  if (state.recorded) return { newRecord: false, already: true };
   state.recorded = true;
-  const newRecord = game.score > state.best;
-  if (newRecord) {
-    state.best = game.score;
-    store.set(KEYS.best, String(state.best));
+  let newRecord = false;
+  if (game.started && game.score > state.best) {
+    newRecord = true;
+    store.set(KEYS.pending, JSON.stringify({ nickname: state.nickname, score: game.score, maxTile: game.maxTile }));
+    setBest(game.score);
   }
   persistGame();
-  return { newRecord };
+  return { newRecord, already: false };
 }
 
 function showGameOver() {
   const { game } = state;
-  const { newRecord } = recordResult();
-  els.finalScore.textContent = String(game.score);
-  els.finalTile.textContent = String(game.maxTile);
-  els.finalRecord.textContent = newRecord ? 'שיא אישי חדש!' : `השיא האישי שלך: ${state.best}`;
-  els.finalRecord.classList.toggle('new', newRecord);
-  els.saveStatus.classList.remove('error');
-  els.saveStatus.textContent = 'השמירה ללוח המובילים תתווסף בקרוב.';
+  const { newRecord, already } = recordResult();
+  if (!already) {
+    els.finalScore.textContent = String(game.score);
+    els.finalTile.textContent = String(game.maxTile);
+    els.finalRecord.textContent = newRecord ? 'שיא אישי חדש!' : `השיא האישי שלך: ${state.best}`;
+    els.finalRecord.classList.toggle('new', newRecord);
+    if (newRecord) saveNow();
+    else setSaveStatus(game.score > 0 ? 'notRecord' : null);
+  }
   els.overlayWin.hidden = true;
   els.overlayOver.hidden = false;
   els.overlayOver.querySelector('.btn-primary').focus();
@@ -154,7 +247,10 @@ function showGameOver() {
 
 // ---------- משחק ----------
 function startNewGame() {
-  if (state.game && !state.recorded) recordResult(); // "משחק חדש" באמצע משחק
+  if (state.game && !state.recorded && recordResult().newRecord) {
+    // "משחק חדש" באמצע משחק ששבר שיא: שומרים ברקע. אם נכשל – נשאר ממתין וננסה שוב.
+    initCloud().then(flushPending).catch(() => {});
+  }
   state.game = new Game();
   state.recorded = false;
   els.overlayWin.hidden = true;
@@ -197,12 +293,47 @@ function doMove(dir) {
 }
 
 // ---------- לוח מובילים ----------
-function openLeaderboard() {
+let lbRequest = 0;
+
+function lbRow(cells, className) {
+  const tr = document.createElement('tr');
+  if (className) tr.className = className;
+  for (const text of cells) {
+    const td = document.createElement('td');
+    td.textContent = String(text); // כינויים תמיד כטקסט, לעולם לא HTML
+    tr.append(td);
+  }
+  return tr;
+}
+
+async function openLeaderboard() {
   state.returnTo = state.screen === 'leaderboard' ? state.returnTo : state.screen;
+  const request = ++lbRequest;
   els.lbTable.hidden = true;
   els.lbBody.replaceChildren();
-  els.lbMessage.textContent = 'לוח המובילים המשותף עדיין לא מחובר. הוא יתווסף בשלב הבא.';
+  els.lbMessage.textContent = 'טוען…';
   show('leaderboard');
+  try {
+    await initCloud();
+    await flushPending().catch(() => {}); // כדי שהשיא האחרון שלי יופיע
+    const [top, mine] = await Promise.all([cloud.api.getTop10(), cloud.api.getMyScore()]);
+    if (request !== lbRequest) return; // נפתח שוב בינתיים
+    const me = cloud.api.currentUid();
+    if (top.length === 0) {
+      els.lbMessage.textContent = 'עדיין אין תוצאות. היו הראשונים!';
+      return;
+    }
+    const rows = top.map((r, i) => lbRow([i + 1, r.nickname, r.score, r.maxTile], r.uid === me ? 'me' : ''));
+    if (mine && !top.some((r) => r.uid === me)) {
+      rows.push(lbRow(['', '⋯', '', ''], 'separator'));
+      rows.push(lbRow(['—', mine.nickname, mine.score, mine.maxTile], 'me'));
+    }
+    els.lbBody.replaceChildren(...rows);
+    els.lbMessage.textContent = '';
+    els.lbTable.hidden = false;
+  } catch {
+    if (request === lbRequest) els.lbMessage.textContent = 'לוח המובילים אינו זמין כרגע. אפשר להמשיך לשחק.';
+  }
 }
 
 // ---------- קלט: מקלדת ----------
@@ -262,6 +393,9 @@ document.addEventListener('click', (e) => {
       els.overlayWin.hidden = true;
       persistGame();
       break;
+    case 'retry-save':
+      saveNow();
+      break;
     case 'leaderboard':
       openLeaderboard();
       break;
@@ -301,6 +435,7 @@ els.form.addEventListener('submit', (e) => {
 // ---------- אתחול ----------
 buildBoard();
 els.nickInput.value = state.nickname;
+initCloud().catch(() => {}); // מתחברים ברקע; עד אז מוצג השיא מ-localStorage
 if (state.nickname && loadSavedGame()) {
   enterGame(); // רענון באמצע משחק – ממשיכים מאותה נקודה
 } else {

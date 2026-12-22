@@ -24,11 +24,23 @@ npm test
 ```
 `node:test` המובנה, ללא תלויות. כל שינוי ב-`game.js` מלווה בבדיקה ב-`tests/game.test.js`.
 
+כללי Firestore (דורש `npm ci` ו-Java 25 ומעלה):
+```bash
+npm run test:rules
+```
+כל שינוי ב-`firestore.rules` מלווה בבדיקה ב-`tests/rules.test.js`. דוגמאות הכינוי ב-`tests/fixtures/nicknames.js` משותפות ל-JS ולכללים.
+
 ## הרצה מקומית
 ```bash
 npx serve public
 ```
 (מודולי ES לא נטענים מ-`file://`, צריך שרת.)
+
+מול האמולטורים, בלי לגעת בנתונים האמיתיים:
+```bash
+npx firebase emulators:start --only auth,firestore --project demo-2048
+```
+ואז לפתוח `http://localhost:<port>/?emulator`. `firebase.js` מתחבר לאמולטורים רק כשהכתובת היא localhost ויש בה `?emulator`.
 
 ## Git
 - commit אחד לפחות לכל שלב מסעיף 10 ב-PRD.

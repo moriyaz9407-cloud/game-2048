@@ -4,8 +4,6 @@
 
 **לשחק:** https://game-2048-1fe25.web.app
 
-> לוח המובילים יחובר בשלב 5.
-
 ## הרצה מקומית
 ```bash
 npx serve public
@@ -18,9 +16,15 @@ npm test
 ```
 נדרש Node.js 20 ומעלה. אין תלויות להתקנה.
 
+בדיקות כללי Firestore מול האמולטור (דורש Java 25 ומעלה):
+```bash
+npm ci
+npm run test:rules
+```
+
 ## פרסום
 כל push ל-`main` מריץ את `.github/workflows/deploy.yml`:
-1. `npm test`. אם בדיקה נכשלת, אין פרסום.
+1. `npm test` ו-`npm run test:rules`. אם בדיקה נכשלת, אין פרסום.
 2. התחברות עם הסוד `FIREBASE_SERVICE_ACCOUNT`, שהוא JSON של Service Account ונשמר רק ב-GitHub Secrets.
 3. `firebase deploy --only hosting,firestore:rules` לפרויקט `game-2048-1fe25`.
 

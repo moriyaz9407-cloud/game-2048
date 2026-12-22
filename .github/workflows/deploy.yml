@@ -1,5 +1,6 @@
 # פרסום אוטומטי ל-Firebase Hosting ולכללי Firestore בכל push ל-main.
 # הסוד FIREBASE_SERVICE_ACCOUNT (JSON של Service Account) נשמר רק ב-GitHub Secrets.
+# אם בדיקת לוגיקה או בדיקת כללים נכשלת – אין פרסום.
 name: deploy
 
 on:
@@ -23,9 +24,22 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 22
+          cache: npm
 
-      - name: בדיקות לוגיקה
+      # האמולטור של Firestore (firebase-tools 16) דורש Java 25 ומעלה.
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 25
+
+      - name: התקנת כלי הבדיקה והפרסום (גרסאות נעולות)
+        run: npm ci
+
+      - name: בדיקות לוגיקה וכינוי
         run: npm test
+
+      - name: בדיקות כללי Firestore מול האמולטור
+        run: npm run test:rules
 
       - name: התחברות ל-Google Cloud
         uses: google-github-actions/auth@v2
@@ -34,7 +48,7 @@ jobs:
 
       - name: פרסום Hosting וכללי Firestore
         run: >-
-          npx --yes firebase-tools@16.0.1 deploy
+          npx firebase deploy
           --only hosting,firestore:rules
           --project game-2048-1fe25
           --non-interactive
