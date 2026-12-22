@@ -41,6 +41,7 @@ const els = {
   finalRecord: $('#final-record'),
   saveStatus: $('#save-status'),
   retrySave: $('#retry-save'),
+  cloudBanner: $('#cloud-banner'),
   lbMessage: $('#lb-message'),
   lbTable: $('#lb-table'),
   lbBody: $('#lb-body'),
@@ -78,11 +79,23 @@ function buildBoard() {
   }
 }
 
-function render() {
+/** מפעיל אנימציה מחדש גם אם אותו class כבר על התא. */
+function animate(cell, name) {
+  cell.classList.remove('appear', 'pop');
+  void cell.offsetWidth; // reflow, כדי שהדפדפן יתחיל את האנימציה מההתחלה
+  cell.classList.add(name);
+}
+
+/**
+ * מצייר את הלוח. effects (לא חובה): אילו משבצות לאנימציה.
+ * @param {{newTiles?: Array<[number, number]>, merged?: Array<[number, number]>}} [effects]
+ */
+function render(effects = {}) {
   const { game } = state;
   const cells = els.board.children;
   game.board.flat().forEach((value, i) => {
     const cell = cells[i];
+    if (!value) cell.classList.remove('appear', 'pop');
     cell.textContent = value ? String(value) : '';
     if (value) {
       cell.dataset.value = String(value);
@@ -96,8 +109,17 @@ function render() {
       cell.setAttribute('aria-label', 'ריק');
     }
   });
+  for (const [r, c] of effects.merged ?? []) animate(cells[r * SIZE + c], 'pop');
+  for (const [r, c] of effects.newTiles ?? []) animate(cells[r * SIZE + c], 'appear');
   els.score.textContent = String(game.score);
   els.best.textContent = String(Math.max(state.best, game.score));
+}
+
+/** משבצות שאינן ריקות – לאנימציית הופעה של משחק חדש. */
+function filledCells(board) {
+  const out = [];
+  board.forEach((row, r) => row.forEach((v, c) => { if (v) out.push([r, c]); }));
+  return out;
 }
 
 // ---------- שמירה מקומית של המשחק ----------
@@ -132,14 +154,34 @@ function initCloud() {
       setBest(Math.max(mine?.score ?? 0, pending?.score ?? 0));
       // שמירה שנכשלה לא הופכת את החיבור ל"לא זמין": הממתין נשאר וננסה שוב בהמשך.
       if (pending) await flushPending().catch(() => {});
+      setCloudBanner(false);
     })().catch((err) => {
       cloud.ready = null; // ננסה שוב בפעם הבאה
+      setCloudBanner(true);
       console.warn('Firebase לא זמין:', err);
       throw err;
     });
   }
   return cloud.ready;
 }
+
+/** באנר במסך המשחק: לוח המובילים אינו זמין, אבל אפשר להמשיך לשחק (PRD סעיף 9). */
+function setCloudBanner(visible) {
+  els.cloudBanner.hidden = !visible;
+}
+
+// הדפדפן איבד חיבור: מציגים את הבאנר. החיבור חזר: מתחברים שוב ושולחים שיא שממתין, בלי לחיצה.
+window.addEventListener('offline', () => setCloudBanner(true));
+window.addEventListener('online', async () => {
+  try {
+    await initCloud();
+    await flushPending();
+    setCloudBanner(false);
+    if (els.retrySave.hidden === false) setSaveStatus('saved');
+  } catch {
+    setCloudBanner(true);
+  }
+});
 
 function setBest(value) {
   state.best = value;
@@ -256,7 +298,7 @@ function startNewGame() {
   els.overlayWin.hidden = true;
   els.overlayOver.hidden = true;
   persistGame();
-  render();
+  render({ newTiles: filledCells(state.game.board) });
 }
 
 function enterGame() {
@@ -282,7 +324,7 @@ function doMove(dir) {
   const res = state.game.move(dir);
   if (!res.moved) return;
   persistGame();
-  render();
+  render({ merged: res.merged, newTiles: res.newTile ? [res.newTile] : [] });
   if (res.gained) els.live.textContent = `+${res.gained}, ניקוד ${state.game.score}`;
   if (state.game.over) {
     showGameOver();
