@@ -97,9 +97,10 @@ README.md
 PRD.md
 CLAUDE.md
 firebase.json
+.firebaserc               מזהה הפרויקט: game-2048-1fe25
 firestore.rules
 package.json              הרצת הבדיקות בלבד
-.github/workflows/        פרסום אוטומטי ל-Hosting ולכללי Firestore
+.github/workflows/deploy.yml  פרסום אוטומטי ל-Hosting ולכללי Firestore
 tests/game.test.js        בדיקות לוגיקה
 tests/nickname.test.js    בדיקות אימות הכינוי
 public/

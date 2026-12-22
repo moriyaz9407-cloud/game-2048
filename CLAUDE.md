@@ -32,4 +32,4 @@ npx serve public
 
 ## Git
 - commit אחד לפחות לכל שלב מסעיף 10 ב-PRD.
-- הפרסום ל-Hosting אוטומטי ב-push ל-`main` (GitHub Actions).
+- הפרסום ל-Hosting ולכללי Firestore אוטומטי ב-push ל-`main` (`.github/workflows/deploy.yml`), אחרי ש-`npm test` עובר. פרויקט: `game-2048-1fe25`.
